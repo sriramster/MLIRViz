@@ -47,6 +47,57 @@ test('parseOps: ops, nesting, results, uses, region args', () => {
   assert.strictEqual(f.name, '@f');
 });
 
+// Harder syntax the text-level reader must handle. The last op spans three lines: a known limit (see below).
+const HARD = `func.func @h(%arg0: i1, %arg1: i32, %lb: index, %ub: index, %st: index) -> i32 {
+  %a, %b = "test.pair"() : () -> (i32, i32)
+  %r = scf.for %i = %lb to %ub step %st iter_args(%acc = %arg1) -> (i32) {
+    %s = arith.addi %acc, %a : i32
+    scf.yield %s : i32
+  }
+  %y = scf.if %arg0 -> (i32) {
+    scf.yield %a : i32
+  } else {
+    scf.yield %b : i32
+  }
+  %g = "scf.if"(%arg0) ({
+    "scf.yield"(%a) : (i32) -> ()
+  }, {
+    "scf.yield"(%r) : (i32) -> ()
+  }) : (i1) -> i32
+  cf.cond_br %arg0, ^bb1(%y : i32), ^bb2
+^bb1(%x: i32):
+  cf.br ^bb2
+^bb2:
+  %m = test.multi %g,
+      %x,
+      %b : i32
+  return %m : i32
+}`;
+
+test('parseOps on harder syntax: several results, loop and block arguments, else and generic regions, successor operands', () => {
+  const ops = parseOps(HARD), by = name => ops.filter(o => o.op === name);
+  const [fn] = by('func.func'), [pair] = by('test.pair'), [loop] = by('scf.for'), ifs = by('scf.if');
+  assert.deepStrictEqual(pair.results, ['%a', '%b'], '"%a, %b = " defines both');
+  assert.deepStrictEqual(loop.args, ['%i', '%acc'], 'induction variable and iter_args belong to the loop body');
+  assert.deepStrictEqual(loop.uses, ['%lb', '%ub', '%st', '%arg1']);
+  assert.deepStrictEqual(by('arith.addi')[0].parent, loop.id);
+  for (const f of ifs) { // pretty "} else {" and generic "({ … }, { … })" regions: both yields are children
+    assert.strictEqual(f.children.length, 2);
+    assert.deepStrictEqual(f.uses, ['%arg0']);
+  }
+  assert.deepStrictEqual([ifs[1].start, ifs[1].end], [11, 15], 'generic region op ends at its "}) : …" line');
+  assert.deepStrictEqual(by('cf.cond_br')[0].uses, ['%arg0', '%y'], 'successor operands are uses');
+  assert.ok(fn.args.includes('%x'), 'a later block\'s arguments belong to the op that holds the block');
+  assert.strictEqual(by('cf.br')[0].parent, fn.id);
+});
+
+test('parseOps known limit: only an op\'s first line is read, so operands on continuation lines are missed', () => {
+  // MLIR's printer writes one op per line; this only affects hand-written or reformatted IR.
+  const multi = parseOps(HARD).find(o => o.op === 'test.multi');
+  assert.deepStrictEqual(multi.uses, ['%g'], 'if this now also has %x and %b, the limit is fixed: update the docs');
+  assert.deepStrictEqual([multi.start, multi.end], [20, 20]);
+});
+
 test('graphFor a function: arguments as inputs, a collapsed region op takes the outer values its body uses', () => {
   const ops = parseOps(IR), g = graphFor(ops, 1);
   assert.deepStrictEqual(g.nodes.filter(n => n.kind === 'input').map(n => n.label), ['%arg0', '%arg1']);
