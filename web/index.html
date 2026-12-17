@@ -43,11 +43,12 @@
   button:disabled { opacity: 0.5; cursor: default; }
   button, select, label.btn { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
   main { display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
-  #side { border-right: 1px solid var(--line); display: grid; grid-template-rows: auto auto 1fr; min-height: 0; }
+  #side { border-right: 1px solid var(--line); display: grid; grid-template-rows: auto auto auto 1fr; min-height: 0; }
   #findbar { padding: 6px 10px; border-bottom: 1px solid var(--line); }
   #find { width: 100%; font: 12px var(--mono); color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
   #findinfo:empty { display: none; }
   #findinfo { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  #scopenote { color: var(--muted); font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
   #findinfo a { color: inherit; text-decoration: underline; cursor: pointer; }
   .tag.hit { color: var(--fg); border-color: var(--bar-sel); }
   mark { background: var(--mark); color: inherit; border-radius: 2px; }
@@ -204,6 +205,7 @@
       <input type="search" id="find" placeholder="Find in all passes: text, /regex/, or loc:&quot;file&quot;:line:col" title="Click a line number in the diff to follow that op (needs --mlir-print-debuginfo)" spellcheck="false" aria-label="Find in all passes">
       <div id="findinfo"></div>
     </div>
+    <div id="scopenote" hidden>Each snapshot shows one op, matched to earlier ones by op name and @symbol only. Two ops with the same name in different nested modules would be mixed up. Dump with <code>--mlir-print-ir-module-scope</code> for exact diffs.</div>
     <ul id="passes"></ul>
   </div>
   <section id="view">

@@ -40,6 +40,7 @@ mlir-opt input.mlir --pass-pipeline='...' \
 
 - `--mlir-print-ir-module-scope` (needs `--mlir-disable-threading`) prints the whole module after every pass. **Recommended**: each diff is then exactly that pass's effect.
 - Without it, MLIR prints only the op the pass ran on (e.g. one `func.func`). Each snapshot is then diffed against the previous snapshot *of the same op*. If a module-level pass changed a function in between, that change shows up in the next function-pass diff.
+- Also without it, an op is known only by its name and `@symbol` (that is all the dump header gives). Two ops with the same name, e.g. `func.func @k` in two different `gpu.module`s, can't be told apart, so their snapshots get mixed up in diffs, pins and op counts. The dump can't show when this happens, so the app shows a warning above the pass list for any dump without module scope.
 - Add `--mlir-print-debuginfo` to be able to follow one op through the passes (see below).
 - Also add `--mlir-print-ir-before-all` to get a correct "before" for the first pass, and for function-scoped dumps.
 - `--mlir-print-ir-after-change` / `--mlir-print-ir-after-failure` also work.

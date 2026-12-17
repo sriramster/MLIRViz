@@ -91,6 +91,7 @@ function visible() {
 }
 
 function renderList() {
+  $('scopenote').hidden = !snaps.some(s => s.opName) && !cmp?.snaps.some(s => s.opName);
   if (cmp) { renderCompareList(); return; }
   $('passes').innerHTML = visible().map(i => {
     const r = rows[i];
