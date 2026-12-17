@@ -4,7 +4,7 @@
   "description": "Step through an --mlir-print-ir-after-all dump and diff the IR before/after each pass.",
   "version": "0.0.1",
   "publisher": "local",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "engines": { "vscode": "^1.74.0" },
   "categories": ["Visualization", "Debuggers"],
   "main": "./extension.js",

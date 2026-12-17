@@ -14,7 +14,7 @@ let found = null, findToken = 0;
 let cmp = null, cmpSel = -1, cmpToken = 0;
 const cache = new Map(); // `${snapshotIndex}|${strip}` -> { ir, weights }
 
-const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const mb = n => (n / 1048576).toFixed(n < 10 * 1048576 ? 1 : 0) + ' MB';
 const message = html => { $('view').innerHTML = `<div id="drop"><p>${html}</p></div>`; };
 
