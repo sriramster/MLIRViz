@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MLIRViz</title>
+<meta name="claude:search" content="A browser tool for MLIR compiler developers that loads an --mlir-print-ir-after-all pass dump and shows what each pass changed. A list of passes sits on the left and a side-by-side before/after diff of the IR on the right, with unchanged regions folded. Like a git diff viewer or Netron, but for stepping through an MLIR pass pipeline.">
+<style>:root{color-scheme:light dark}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}</style>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --line: #d0d7de; --panel: #f6f8fa;
+    --sel: #ddf4ff; --del: #ffebe9; --del-strong: #ffcecb; --add: #e6ffec; --add-strong: #abf2bc; --fold: #eef1f4; --flag: #fff8c5; --flag-strong: #f5e08a;
+    --bar: #84b9f3; --bar-sel: #257de0; --mark: #ffd8a8;
+    --r0: #257de0; --r1: #f47230; --r2: #00b894; --r3: #f2a600; --r4: #ee7fac; --r5: #008a17; --r6: #6a4ce2; --r7: #ec4647;
+    --h0: #cce3fd; --h1: #84b9f3; --h2: #338ced; --h3: #1b64be; --h4: #0e3d7e; --h0t: #1f2328; --h1t: #1f2328; --h2t: #1f2328; --h3t: #ffffff; --h4t: #ffffff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --line: #30363d; --panel: #161b22;
+      --sel: #1f3a5f; --del: #3c1618; --del-strong: #6e2a2a; --add: #12261e; --add-strong: #1f5130; --fold: #1c2330; --flag: #2e2a12; --flag-strong: #5c4f12;
+      --bar: #1757ac; --bar-sel: #338ced; --mark: #6b4a14;
+      --r0: #338ced; --r1: #e76624; --r2: #00a888; --r3: #d28e05; --r4: #e24d8b; --r5: #0aac23; --r6: #9887ef; --r7: #eb6263;
+      --h0: #0e3d7e; --h1: #1757ac; --h2: #257de0; --h3: #519ced; --h4: #9dc8f7; --h0t: #e6edf3; --h1t: #e6edf3; --h2t: #0d1117; --h3t: #0d1117; --h4t: #0d1117;
+    }
+  }
+  :root[data-theme=dark] {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --line: #30363d; --panel: #161b22;
+    --sel: #1f3a5f; --del: #3c1618; --del-strong: #6e2a2a; --add: #12261e; --add-strong: #1f5130; --fold: #1c2330; --flag: #2e2a12; --flag-strong: #5c4f12;
+      --bar: #1757ac; --bar-sel: #338ced; --mark: #6b4a14;
+      --r0: #338ced; --r1: #e76624; --r2: #00a888; --r3: #d28e05; --r4: #e24d8b; --r5: #0aac23; --r6: #9887ef; --r7: #eb6263;
+      --h0: #0e3d7e; --h1: #1757ac; --h2: #257de0; --h3: #519ced; --h4: #9dc8f7; --h0t: #e6edf3; --h1t: #e6edf3; --h2t: #0d1117; --h3t: #0d1117; --h4t: #0d1117;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 13px/1.4 system-ui, sans-serif; color: var(--fg); background: var(--bg); display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); }
+  header { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 14px; margin: 0; }
+  header .file { color: var(--muted); font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header .spacer { flex: 1; }
+  header .file { min-width: 0; }
+  header > label, header > button, header > select { white-space: nowrap; flex: none; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button, select, label.btn { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  main { display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
+  #side { border-right: 1px solid var(--line); display: grid; grid-template-rows: auto auto 1fr; min-height: 0; }
+  #findbar { padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  #find { width: 100%; font: 12px var(--mono); color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+  #findinfo:empty { display: none; }
+  #findinfo { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  #findinfo a { color: inherit; text-decoration: underline; cursor: pointer; }
+  .tag.hit { color: var(--fg); border-color: var(--bar-sel); }
+  mark { background: var(--mark); color: inherit; border-radius: 2px; }
+  body.comparing #chart, body.comparing #findbar { display: none; }
+  #chart:empty { display: none; }
+  #chart { padding: 6px 10px 4px; border-bottom: 1px solid var(--line); }
+  #chart .cap { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+  #chart svg { display: block; }
+  #chart .bar { fill: var(--bar); }
+  #chart .sel .bar { fill: var(--bar-sel); }
+  #chart .hit { cursor: pointer; }
+  #chart .hit:hover .bar { stroke: var(--fg); stroke-width: 1px; }
+  #chart .axis { stroke: var(--line); }
+  #passes { overflow: auto; margin: 0; padding: 0; list-style: none; }
+  #passes li { padding: 5px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  #passes li.sel { background: var(--sel); }
+  #passes li .name { font-weight: 600; }
+  #passes li.unchanged .name { font-weight: 400; color: var(--muted); }
+  #passes li .meta { color: var(--muted); font-size: 12px; font-family: var(--mono); }
+  .tag { white-space: nowrap; display: inline-block; font-size: 11px; border-radius: 4px; padding: 0 5px; margin-left: 4px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.failed { color: #cf222e; border-color: #cf222e; }
+  #view { overflow: auto; min-width: 0; }
+  #viewhead { position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--line); padding: 6px 12px; z-index: 1; }
+  #viewhead .vh1 { display: flex; gap: 12px; align-items: baseline; }
+  #viewhead .vh1 > span:first-child { flex: 1; min-width: 0; }
+  .modes { display: inline-flex; flex: none; }
+  .modes button { border-radius: 0; padding: 1px 10px; }
+  .modes button:first-child { border-radius: 6px 0 0 6px; } .modes button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+  .modes button.on { background: var(--sel); font-weight: 600; }
+  .gtools { display: flex; gap: 8px; align-items: center; margin-top: 4px; font-size: 12px; flex-wrap: wrap; }
+  .gtools .spacer { flex: 1; }
+  .gtools button { padding: 0 8px; }
+  .crumbs a { text-decoration: underline; cursor: pointer; font-family: var(--mono); }
+  .lg { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+  .lg::before { content: ''; width: 12px; height: 10px; border-radius: 3px; border: 1px solid var(--line); background: var(--bg); }
+  .lg.removed::before { background: var(--del); border-color: var(--del-strong); }
+  .lg.added::before { background: var(--add); border-color: var(--add-strong); }
+  .lg.rewired::before { background: var(--flag); border-color: var(--flag-strong); }
+  .lg.inside::before { border: 1.5px dashed var(--add-strong); }
+  .lg.input::before { background: var(--panel); border-style: dashed; }
+  #graph { position: relative; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+  #graph.pair { display: grid; grid-template-columns: 1fr 1fr; }
+  .gpane { position: relative; overflow: hidden; height: 100%; }
+  #graph.pair .gpane + .gpane { border-left: 1px solid var(--line); }
+  .glabel { position: absolute; top: 6px; left: 10px; z-index: 1; pointer-events: none; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .gempty { margin: 40px 16px; color: var(--muted); }
+  #graph svg { width: 100%; height: 100%; display: block; }
+  #graph .edges path { fill: none; stroke: var(--muted); stroke-opacity: 0.6; }
+  #graph marker path { fill: var(--muted); }
+  #graph .node { cursor: pointer; }
+  #graph .node > rect { fill: var(--bg); stroke: var(--line); }
+  #graph .node > text { font: 11px var(--mono); fill: var(--fg); }
+  #graph .node > text.res { fill: var(--muted); }
+  #graph .node.input > rect { fill: var(--panel); stroke-dasharray: 3 3; }
+  #graph .node.region > rect { stroke-width: 2; }
+  #graph .node.removed > rect { fill: var(--del); stroke: var(--del-strong); }
+  #graph .node.added > rect { fill: var(--add); stroke: var(--add-strong); }
+  #graph .node.rewired > rect { fill: var(--flag); stroke: var(--flag-strong); }
+  #graph .node.inside > rect { stroke: var(--add-strong); stroke-width: 2; stroke-dasharray: 5 3; }
+  #graph .node.found > rect { stroke: var(--bar-sel); stroke-width: 3; }
+  #graph .node.sel > rect { stroke: var(--fg); stroke-width: 2; }
+  #graph .node:hover > rect { stroke: var(--fg); }
+  #graph .more { cursor: pointer; }
+  #graph .more rect { fill: var(--panel); stroke: var(--bar-sel); }
+  #graph .more text { font: 10px var(--mono); fill: var(--fg); text-anchor: middle; }
+  #graph .more:hover rect { fill: var(--sel); }
+  .gcount { color: var(--muted); }
+  #gback { font-weight: 600; }
+  #genter { margin-left: 8px; }
+  /* data overlay: one-hue blue scale (dataviz sequential ramp); text colour per step for >= 4.5:1 contrast */
+  #graph .node.heat.h0 > rect { fill: var(--h0); } #graph .node.heat.h1 > rect { fill: var(--h1); } #graph .node.heat.h2 > rect { fill: var(--h2); }
+  #graph .node.heat.h3 > rect { fill: var(--h3); } #graph .node.heat.h4 > rect { fill: var(--h4); }
+  #graph .node.heat.h0 > text { fill: var(--h0t); } #graph .node.heat.h1 > text { fill: var(--h1t); } #graph .node.heat.h2 > text { fill: var(--h2t); }
+  #graph .node.heat.h3 > text { fill: var(--h3t); } #graph .node.heat.h4 > text { fill: var(--h4t); }
+  #graph .node.nodata > rect { fill: var(--panel); }
+  #graph .node.nodata > text { fill: var(--muted); }
+  .lg.nodata::before { background: var(--panel); }
+  .lgscale { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); }
+  .lgscale i { width: 14px; height: 10px; border-radius: 2px; }
+  .lgscale .h0 { background: var(--h0); } .lgscale .h1 { background: var(--h1); } .lgscale .h2 { background: var(--h2); }
+  .lgscale .h3 { background: var(--h3); } .lgscale .h4 { background: var(--h4); }
+  /* colour rules: dataviz categorical hues as a border and a light tint; text keeps the normal text colour */
+  #graph .node.rule.r0 > rect, .lg.rule.r0::before { --rc: var(--r0); }
+  #graph .node.rule.r1 > rect, .lg.rule.r1::before { --rc: var(--r1); }
+  #graph .node.rule.r2 > rect, .lg.rule.r2::before { --rc: var(--r2); }
+  #graph .node.rule.r3 > rect, .lg.rule.r3::before { --rc: var(--r3); }
+  #graph .node.rule.r4 > rect, .lg.rule.r4::before { --rc: var(--r4); }
+  #graph .node.rule.r5 > rect, .lg.rule.r5::before { --rc: var(--r5); }
+  #graph .node.rule.r6 > rect, .lg.rule.r6::before { --rc: var(--r6); }
+  #graph .node.rule.r7 > rect, .lg.rule.r7::before { --rc: var(--r7); }
+  #graph .node.rule > rect { fill: color-mix(in srgb, var(--rc) 22%, var(--bg)); stroke: var(--rc); stroke-width: 2.5; }
+  .lg.rule::before { background: color-mix(in srgb, var(--rc) 22%, var(--bg)); border: 2px solid var(--rc); }
+  #graph .node.rule.found > rect { stroke: var(--bar-sel); stroke-width: 3; }
+  #graph .node.rule.sel > rect, #graph .node.rule:hover > rect { stroke: var(--fg); stroke-width: 3; }
+  #grules { position: absolute; top: 8px; right: 8px; width: min(460px, calc(100% - 16px)); z-index: 2; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: grid; gap: 6px; font-size: 12px; cursor: auto; }
+  #grules textarea { font: 12px var(--mono); width: 100%; resize: vertical; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 4px; }
+  #grules .muted { color: var(--muted); }
+  #grulesmsg { color: var(--fg); }
+  #grulesmsg:empty { display: none; }
+  .pins { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; font-family: system-ui, sans-serif; }
+  .pin { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 10px; padding: 0 2px 0 8px; background: var(--bg); }
+  .pin a { cursor: pointer; text-decoration: underline; font-family: var(--mono); }
+  .pin .pstate { color: var(--muted); }
+  .pin button { border: none; background: none; padding: 0 4px; cursor: pointer; color: var(--muted); }
+  #graph .pinmark circle { fill: var(--fg); }
+  #graph .pinmark path { stroke: var(--bg); stroke-width: 1.5; }
+  #gdetail:empty { display: none; }
+  #gdetail { position: absolute; left: 8px; right: 8px; bottom: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 8px; font-size: 12px; max-height: 30%; overflow: auto; cursor: auto; user-select: text; }
+  .gval { color: var(--muted); }
+  #gdetail code { font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  #viewhead .opts { font-family: var(--mono); color: var(--muted); font-size: 12px; word-break: break-all; }
+  .stat-add { color: #1a7f37; } .stat-del { color: #cf222e; }
+  table.diff { border-collapse: collapse; width: 100%; table-layout: fixed; font: 12px/1.45 var(--mono); }
+  table.diff td { padding: 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
+  table.diff td.n { width: 52px; text-align: right; color: var(--muted); user-select: none; white-space: pre; }
+  table.diff td.code { width: calc(50% - 52px); }
+  table.diff td.code.trail { box-shadow: inset 3px 0 0 var(--bar-sel); }
+  body:not(.comparing) table.diff td.n:not(:empty) { cursor: pointer; }
+  table.diff col.n { width: 52px; } /* fixed layout sizes columns from the first row, which may be a fold */
+  table.diff td.del { background: var(--del); } table.diff td.n.del { background: var(--del-strong); }
+  table.diff td.add { background: var(--add); } table.diff td.n.add { background: var(--add-strong); }
+  table.diff td.flag { background: var(--flag); } table.diff td.n.flag { background: var(--flag-strong); }
+  .stat-flag { color: #9a6700; }
+  table.diff .cut { color: var(--muted); font-style: italic; }
+  table.diff tr.fold td { background: var(--fold); color: var(--muted); text-align: center; cursor: pointer; padding: 2px; }
+  #drop { display: grid; place-items: center; height: 100%; color: var(--muted); text-align: center; padding: 24px; }
+  #drop code { font-family: var(--mono); }
+  body.dragging #drop, body.dragging #view { outline: 2px dashed var(--muted); outline-offset: -8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MLIRViz</h1>
+  <span class="file" id="filename"></span>
+  <span class="spacer"></span>
+  <label title="Replace dense&lt;…&gt; values over 64 characters with dense_resource&lt;stripped_HASH&gt; and drop {-# dialect_resources #-} blobs. Equal weights keep equal placeholders, so changed weights still show in diffs."><input type="checkbox" id="strip"> Strip weights</label>
+  <label title="Compare lines ignoring value and #map renumbering (%207 vs %138). Lines that match but now use a different value are marked yellow."><input type="checkbox" id="ssa" checked> Ignore renumbering</label>
+  <label><input type="checkbox" id="hide"> Hide unchanged passes</label>
+  <select id="theme" title="Colour theme" aria-label="Colour theme">
+    <option value="">System theme</option><option value="light">Light</option><option value="dark">Dark</option>
+  </select>
+  <button type="button" id="compare" disabled title="Open a second dump (B) and compare its IR with this one (A) after each pass">Compare with…</button>
+  <button type="button" id="open">Open dump…</button>
+  <input type="file" id="file" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">
+  <input type="file" id="datafile" accept=".csv,.tsv,.txt,.json" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">
+  <input type="file" id="file2" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">
+</header>
+<main>
+  <div id="side">
+    <div id="chart"></div>
+    <div id="findbar">
+      <input type="search" id="find" placeholder="Find in all passes: text, /regex/, or loc:&quot;file&quot;:line:col" title="Click a line number in the diff to follow that op (needs --mlir-print-debuginfo)" spellcheck="false" aria-label="Find in all passes">
+      <div id="findinfo"></div>
+    </div>
+    <ul id="passes"></ul>
+  </div>
+  <section id="view">
+    <div id="drop">
+      <div>
+        <p>Drop an MLIR pass dump here, or use <b>Open dump…</b></p>
+        <p><code>mlir-opt in.mlir --pass-pipeline='…' --mlir-print-ir-after-all \<br>
+          --mlir-print-ir-module-scope --mlir-disable-threading -o /dev/null 2&gt; dump.mlir</code></p>
+        <p>Files are read locally in your browser and never uploaded.<br>Use ↑/↓ or j/k to step through passes.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="parser.js"></script>
+<script src="diff.js"></script>
+<script src="ssa.js"></script>
+<script src="ops.js"></script>
+<script src="search.js"></script>
+<script src="compare.js"></script>
+<script src="follow.js"></script>
+<script src="graph.js"></script>
+<script src="overlay.js"></script>
+<script src="rules.js"></script>
+<script src="pins.js"></script>
+<script src="strip.js"></script>
+<script src="dumpindex.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

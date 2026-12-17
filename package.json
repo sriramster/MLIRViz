@@ -1,0 +1,31 @@
+{
+  "name": "mlirviz",
+  "displayName": "MLIRViz",
+  "description": "Step through an --mlir-print-ir-after-all dump and diff the IR before/after each pass.",
+  "version": "0.0.1",
+  "publisher": "local",
+  "license": "Apache-2.0",
+  "engines": { "vscode": "^1.74.0" },
+  "categories": ["Visualization", "Debuggers"],
+  "main": "./extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      { "command": "mlirTimeline.open", "title": "MLIRViz: Open Pass Timeline from Active Editor" },
+      { "command": "mlirTimeline.toggleUnchanged", "title": "MLIRViz: Show/Hide Unchanged Passes", "icon": "$(filter)" },
+      { "command": "mlirTimeline.showDiff", "title": "MLIRViz: Show Pass Diff" }
+    ],
+    "views": {
+      "explorer": [{ "id": "mlirPassTimeline", "name": "MLIRViz" }]
+    },
+    "viewsWelcome": [{
+      "view": "mlirPassTimeline",
+      "contents": "Open a file produced with --mlir-print-ir-after-all, then:\n[Open Pass Timeline](command:mlirTimeline.open)"
+    }],
+    "menus": {
+      "view/title": [{ "command": "mlirTimeline.toggleUnchanged", "when": "view == mlirPassTimeline", "group": "navigation" }],
+      "commandPalette": [{ "command": "mlirTimeline.showDiff", "when": "false" }]
+    }
+  },
+  "scripts": { "test": "node --test" }
+}
