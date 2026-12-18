@@ -28,7 +28,7 @@ The project owner's working rules — follow them:
 - `extension.js`, `package.json` — VS Code extension (tree view + VS Code's native diff). Reads the whole file into memory; the browser app is the main product.
 - `deploy/` — `Dockerfile` (nginx) and `nginx.conf` with the security headers.
 - `test/` — `node:test` suites; run with `npm test`.
-- `docs/img/` — README screenshots and `tour.gif`, made with Playwright (light mode, 1280×720, under the CSP) from the synthetic ResNet-50 dump and the hand-written loc sample; the GIF is screenshots joined with ffmpeg (palettegen, no dithering; ImageMagick left artifacts). GitHub push protection once flagged random bytes in the GIF as a Hugging Face token; re-encoding fixed it. The script isn't in the repo; retake them when the UI changes.
+- `docs/img/` — README screenshots, `tour.gif` and `graph-tour.gif`, made with Playwright (light mode, 1280×720, under the CSP) from the synthetic ResNet-50 dump and the hand-written loc sample; the GIF is screenshots joined with ffmpeg (palettegen, no dithering; ImageMagick left artifacts). GitHub push protection once flagged random bytes in the GIF as a Hugging Face token; re-encoding fixed it. The script isn't in the repo; retake them when the UI changes.
 
 Each `web/*.js` file ends with `if (typeof module !== 'undefined') module.exports = …` so tests can `require` it; in the browser the functions are globals. Keep that pattern for new files.
 

@@ -86,6 +86,10 @@ Open the hosted page (see **Hosting**), or `web/index.html` straight from disk, 
 
 ![Graph view](docs/img/graph.png)
 
+In motion: select a changed op, reveal hidden inputs, open a region's body and go back, pin an op and follow it to the next pass, then Before/after.
+
+![Graph view walkthrough](docs/img/graph-tour.gif)
+
 **Before/after graphs:** Removed ops in red on the left; the selected op and its match on both sides.
 
 ![Before/after graphs](docs/img/before-after.png)
