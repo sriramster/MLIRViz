@@ -2,6 +2,10 @@
 
 Visual tools for MLIR compiler developers. The first one is the pass timeline: step through an MLIR pass pipeline and see what each pass did to the IR. Runs in the browser (hostable as a static site) or as a VS Code extension.
 
+![Stepping through the passes of a ResNet-50 dump, then the graph and before/after views](docs/img/tour.gif)
+
+More pictures, one per feature, are in [Screenshots](#screenshots). All of them use synthetic test dumps.
+
 ## Run locally
 
 Nothing to install or build: the browser version is plain HTML and JavaScript with no dependencies.
@@ -63,6 +67,44 @@ Open the hosted page (see **Hosting**), or `web/index.html` straight from disk, 
 - **Data overlay:** in the graph view, **Load data…** takes a CSV of `location,value` rows (e.g. profiler time per source line: `model.py:12:3,4.2` or `model.py:12,4.2`) or a JSON object, and colours each op by its value. Paths match exactly or, failing that, by file name alone (so `/home/me/proj/model.py` matches `model.py`). Needs a dump made with `--mlir-print-debuginfo`.
 - **Follow one op:** for dumps made with `--mlir-print-debuginfo`, click an op's line number in the diff (for an op with regions, its first or closing line). Every pass is tagged with what happened to ops from that source location: created, turned into other ops, fused, or gone, and their lines are marked in the diff. You can also type `loc:"file.py":12:3` in the find box.
 - **Strip weights** replaces `dense<…>` values over 64 characters with `dense_resource<stripped_HASH>` and drops `{-# dialect_resources #-}` blobs. Equal weights get equal hashes, so changed weights still show in the diff.
+
+## Screenshots
+
+**Pass timeline:** Each pass's diff, renumbering ignored; the chart shows ops after each pass.
+
+![Pass timeline](docs/img/timeline.png)
+
+**Find in all passes:** Which passes contain `linalg.matmul`, and where it is gone.
+
+![Find in all passes](docs/img/find.png)
+
+**Compare two dumps:** Passes lined up across two runs; the first difference is selected.
+
+![Compare two dumps](docs/img/compare.png)
+
+**Graph view:** The function after the pass, a few ops at a time; "+N" badges show what is hidden.
+
+![Graph view](docs/img/graph.png)
+
+**Before/after graphs:** Removed ops in red on the left; the selected op and its match on both sides.
+
+![Before/after graphs](docs/img/before-after.png)
+
+**Colour rules:** `linalg.generic blue`, `arith.* orange`, `tensor.pad magenta`, `tensor.empty green`, with counts in the legend.
+
+![Colour rules](docs/img/rules.png)
+
+**Pin ops:** Two pinned ops tracked into the next pass.
+
+![Pin ops](docs/img/pins.png)
+
+**Follow one op:** Clicking a line number follows that source location through every pass.
+
+![Follow one op](docs/img/follow.png)
+
+**Data overlay:** Ops coloured by a profiler CSV matched on source location.
+
+![Data overlay](docs/img/overlay.png)
 
 ## 2b. In VS Code
 
